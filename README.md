@@ -9,7 +9,10 @@ flowchart LR
     A[AI draft: spec, plan, post] --> B{claim_check}
     B -- untagged number --> C[Check it, source it, or mark it a guess]
     C --> B
-    B -- every number tagged --> D[Reader]
+    B -- every number tagged --> E{ai_tells}
+    E -- strong hit --> F[Rewrite the passage]
+    F --> E
+    E -- clean --> D[Reader]
 ```
 
 ## claim_check.py
@@ -38,8 +41,8 @@ Dates, times, versions, step numbers, file paths and code are ignored. Words lik
 ```
 $ python claim_check.py examples/spec-bad.md
 claim_check: spec-bad.md: 2 line(s) with a number and no tag ([checked: ...] / [source: ...] / [guess] / [decision]):
-     5: - The email provider allows 500 sends a day on the free plan.
-    10: - Expected lift: 40% more signups in the first month.
+     7: - The email provider allows 500 sends a day on the free plan.
+    12: - Expected lift: 40% more signups in the first month.
 ```
 
 **After:**
@@ -49,13 +52,52 @@ $ python claim_check.py examples/spec-good.md
 claim_check: spec-good.md: every number carries a tag.
 ```
 
-The fix was not to remove the numbers. The 500 got a source and the 40% got admitted as a guess, so whoever reads the plan knows which numbers to trust.
+The numbers stayed in. The 500 got a source and the 40% got admitted as a guess, so whoever reads the plan knows which numbers to trust.
+
+## ai_tells.py
+
+Lints a draft for the patterns that make writing read as machine-made: the "not just X, but Y" contrast, the staged run-up ("let's dive in"), the deep-sounding closer, em dashes, chatbot residue, stock AI words, and invisible characters left behind by copy-paste.
+
+**Install:** copy `ai_tells.py` into your project. Python 3, nothing else.
+
+**Run:** `python ai_tells.py draft.md`. Exits 1 on any STRONG hit. Options:
+
+- `--profile voice` adds a rhythm check for posts and notes: no more than two short sentences in a row, no flat run of same-length paragraphs, the hook alone on the first line.
+- `--profile british` flags US spellings.
+- `--strict` fails on weak hits too, and `--fix` strips invisible characters in place.
+
+It is the checking half of the [humanizer](https://github.com/blader/humanizer) skill, which rewrites. Section numbers in the output (S1, S8, S22) match that skill's list, so a hit points you to the fix.
+
+**The scars.** On 13 Oct 2026 I noticed that nothing checked my writing for AI patterns before it went out, so I wrote this lint. On 25 Oct a draft passed it clean and the humanizer still found four structural tells in it. Since then the lint is the floor and the rewrite runs anyway. On 18 Nov the rhythm check was still an opt-in flag, and it got skipped on every post drafted that day. Now `--profile voice` turns it on by default.
+
+**Before:**
+
+```
+$ python ai_tells.py examples/ai-draft.md
+examples/ai-draft.md:1: [S4 STRONG] staged run-up: "Let's dive into"
+examples/ai-draft.md:3: [S1 STRONG] not X but Y: 'not just a checklist, but'
+examples/ai-draft.md:3: [S12 weak] AI word: 'pivotal'
+examples/ai-draft.md:3: [S3 STRONG] deep-sounding saying: 'At its core'
+examples/ai-draft.md:3: [S8 STRONG] em dash: '—'
+examples/ai-draft.md:5: [S2 STRONG] staged closer: "That's the real problem"
+examples/ai-draft.md:5: [S4 STRONG] staged run-up: "Here's the thing"
+examples/ai-draft.md:7: [S22 STRONG] chatbot residue: 'I hope this helps'
+
+8 hits (7 strong) in 66 words.
+```
+
+**After:**
+
+```
+$ python ai_tells.py examples/clean.md --profile voice
+0 hits (0 strong) in 84 words.
+RHYTHM: pass.
+```
 
 ## Coming next
 
 One tool per release, each with its story:
 
-- `ai_tells.py`: lints a draft for the patterns that make writing read as machine-made.
 - A guard hook that blocks an agent from reading secrets or breaking a hard rule.
 - The debrief convention: how each tool logs its own failures so the same friction gets fixed after it shows up twice.
 
