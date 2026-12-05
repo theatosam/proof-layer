@@ -111,20 +111,28 @@ def rhythm(text):
     the same sentence count (flat blocks); R3 hook not alone on line 1; R4 takeaway not alone on the last line;
     R5 three or more long one-sentence blocks in a row."""
     clean = scrub(text)
-    paras = []  # (start line, [sentences])
+    # R3/R4 are post rules. A text with markdown headings is a doc or several drafts, not one post.
+    is_doc = bool(re.search(r"^#{1,6}\s", clean, re.M))
+    paras = []  # (start line, [sentences], text)
     for m in re.finditer(r"\S(?:.*?\S)?(?=\n\s*\n|\s*\Z)", clean, re.S):
-        if m.group().lstrip().startswith("[CHECK]"):
+        block = m.group()
+        if block.lstrip().startswith("[CHECK]"):
             continue  # a note to the editor, not post text
-        sents = [x for x in re.split(r"(?<=[.!?])\s+", m.group().strip()) if x]
-        paras.append((clean.count("\n", 0, m.start()) + 1, sents))
+        # Headings are not sentences, and list numbers ("2.") must not split into their own short sentence.
+        body = re.sub(r"^#{1,6}\s.*$", "", block, flags=re.M)
+        body = re.sub(r"^\s*(?:\d+[.)]|[-*])\s+", "", body, flags=re.M).strip()
+        if not body:
+            continue
+        sents = [x for x in re.split(r"(?<=[.!?])\s+", body) if x]
+        paras.append((clean.count("\n", 0, m.start()) + 1, sents, body))
     hits = []
-    for line, sents in paras:
+    for line, sents, _ in paras:
         run = 0
         for x in sents:
             run = run + 1 if len(x.split()) <= SHORT_WORDS else 0
             if run == 3:
                 hits.append((line, "RHY", WEAK, "3 short sentences in a row (merge with and/but/comma)", x[:40]))
-    counts = [len(s_) for _, s_ in paras]
+    counts = [len(s_) for _, s_, _ in paras]
     i = 0
     while i < len(counts):
         j = i
@@ -136,17 +144,20 @@ def rhythm(text):
     # R5: three or more one-sentence blocks in a row where each sentence is long reads as flat
     # as R2 does; short punch lines stacked on purpose stay allowed.
     run = []
-    for line, sents in paras + [(0, ["", ""])]:
+    for line, sents, _ in paras + [(0, ["", ""], "")]:
         if len(sents) == 1 and len(sents[0].split()) > SHORT_WORDS:
             run.append(line)
             continue
         if len(run) >= 3:
             hits.append((run[0], "RHY", WEAK, f"{len(run)} long one-sentence blocks in a row (merge two into one block)", ""))
         run = []
+    if is_doc:
+        return hits
     if paras and counts[0] > 1:
-        hits.append((paras[0][0], "RHY", WEAK, "hook not alone on line 1", ""))
-    if len(paras) > 2 and counts[-1] > 1:
-        hits.append((paras[-1][0], "RHY", WEAK, "takeaway not alone on the last line", ""))
+        hits.append((paras[0][0], "RHY", WEAK, "hook not alone on line 1", paras[0][2][:40]))
+    # A closing question to the reader is a fine last line.
+    if len(paras) > 2 and counts[-1] > 1 and not paras[-1][2].rstrip().endswith("?"):
+        hits.append((paras[-1][0], "RHY", WEAK, "takeaway not alone on the last line", paras[-1][2][:40]))
     return hits
 
 

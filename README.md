@@ -1,8 +1,8 @@
 # proof-layer
 
-Small offline checks for AI output you plan to put your name on. Most AI tooling is about getting the model to do more. These tools do the opposite job: they stop a draft before it reaches a reader, when it states something nobody checked or sounds like nobody wrote it.
+Small offline checks for AI output you plan to put your name on. They stop a draft before it reaches a reader when it states a number nobody checked, or sounds like nobody wrote it.
 
-Each tool is one Python file, standard library only, no network, no install. Each one exists because something went wrong first, and the story is written down next to it.
+Every tool is one Python file with no dependencies and no network calls. I wrote each one after something went wrong, and the story sits next to the tool below.
 
 ```mermaid
 flowchart LR
@@ -60,7 +60,7 @@ Lints a draft for the patterns that make writing read as machine-made: the "not 
 
 **Install:** copy `ai_tells.py` into your project. Python 3, nothing else.
 
-**Run:** `python ai_tells.py draft.md`. Exits 1 on any STRONG hit. Options:
+**Run:** `python ai_tells.py draft.md`. It exits 1 on any STRONG hit, and it takes these options:
 
 - `--profile voice` adds a rhythm check for posts and notes: no more than two short sentences in a row, no flat run of same-length paragraphs, the hook alone on the first line.
 - `--profile british` flags US spellings.
